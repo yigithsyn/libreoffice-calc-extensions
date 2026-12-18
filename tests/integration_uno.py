@@ -1,0 +1,46 @@
+"""Run with LibreOffice's Python against an isolated listening LibreOffice."""
+import importlib.util
+import os
+from pathlib import Path
+
+import uno
+
+root = Path(__file__).resolve().parents[1]
+extension_dir = Path(os.environ.get("HDF5_EXTENSION_DIR", root / "extension"))
+spec = importlib.util.spec_from_file_location("hdf_import", extension_dir / "hdf_import.py")
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+local = uno.getComponentContext()
+resolver = local.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", local)
+context = resolver.resolve("uno:socket,host=127.0.0.1,port=23989;urp;StarOffice.ComponentContext")
+manager = context.ServiceManager
+assert manager.createInstanceWithContext(module.SERVICE, context) is not None, "Extension service is not registered"
+importer = module.Importer(context)
+
+class TriggerTest(module.Importer):
+    def pick_file(self, title, filter_name, pattern):
+        assert filter_name == "HDF5", "Unexpected Python file picker"
+        return str(root / "test.hdf")
+
+    def select_dataset(self, datasets):
+        assert any(item["path"] == "/Radiation Pattern/Radiation Pattern" for item in datasets)
+        return None
+
+    def message(self, title, message):
+        raise AssertionError(f"{title}: {message}")
+
+TriggerTest(context).trigger("")
+document = importer.import_file(str(root / "test.hdf"), "/Radiation Pattern/Radiation Pattern")
+try:
+    data = document.Sheets.getByName("Data")
+    attrs = document.Sheets.getByName("Attributes")
+    assert data.getCellByPosition(9, 0).String == "im"
+    assert data.getCellByPosition(7, 1).Value == 9512500000
+    assert abs(data.getCellByPosition(8, 1).Value - (-0.0008160336292348802)) < 1e-15
+    assert data.getCellByPosition(0, 205758).Value == 1
+    assert data.getCellByPosition(6, 205758).Value == 20
+    assert attrs.getCellByPosition(0, 1).String
+    assert attrs.getCellByPosition(0, 354).String
+    print("UNO integration OK: 205758 data rows, 354 attributes")
+finally:
+    document.close(True)

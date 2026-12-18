@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<oor:component-data xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" oor:name="Addons" oor:package="org.openoffice.Office">
+  <node oor:name="AddonUI">
+    <node oor:name="OfficeMenuBar">
+      <node oor:name="org.yigithsyn.calc.hdfreader.menu" oor:op="replace">
+        <prop oor:name="Title" oor:type="xs:string"><value>HDF5</value></prop>
+        <prop oor:name="Context" oor:type="xs:string"><value>com.sun.star.sheet.SpreadsheetDocument</value></prop>
+        <node oor:name="Submenu">
+          <node oor:name="org.yigithsyn.calc.hdfreader.import" oor:op="replace">
+            <prop oor:name="Title" oor:type="xs:string"><value xml:lang="en">Import HDF5...</value><value xml:lang="tr">HDF5 Içe Aktar...</value></prop>
+            <prop oor:name="URL" oor:type="xs:string"><value>service:org.yigithsyn.calc.hdfreader.Import?import</value></prop>
+            <prop oor:name="Target" oor:type="xs:string"><value>_self</value></prop>
+            <prop oor:name="Context" oor:type="xs:string"><value>com.sun.star.sheet.SpreadsheetDocument</value></prop>
+          </node>
+        </node>
+      </node>
+    </node>
+  </node>
+</oor:component-data>
