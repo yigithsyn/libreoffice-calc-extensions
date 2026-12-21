@@ -12,4 +12,3 @@ her eklentinin kendi belgesindedir.
 
 - Linux: `./build.sh --force` tüm Linux eklentilerini `dist/` altında oluşturur.
 - Windows 64-bit: `.\build.ps1 -Python C:\yol\python.exe -Force` HDF5 eklentisini oluşturur.
-- Yalnız takvim: `./build-calendar.sh --force`
