@@ -4,9 +4,11 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
-$output = Join-Path $root 'hdf5-import-windows-x64.oxt'
+$outputDir = Join-Path $root 'dist'
+$output = Join-Path $outputDir 'hdf5-import-windows-x64.oxt'
 if (-not $IsWindows -and $env:OS -ne 'Windows_NT') { throw 'Windows uzerinde derleme gereklidir.' }
 if ((Test-Path $output) -and -not $Force) { throw "Cikti zaten mevcut: $output. Yeniden olusturmak icin -Force kullanin." }
+$null = New-Item -ItemType Directory -Path $outputDir -Force
 & $Python -c "import sys; sys.exit(0 if sys.maxsize > 2**32 else 1)"
 if ($LASTEXITCODE -ne 0) { throw '64-bit Python gereklidir.' }
 $temp = Join-Path ([System.IO.Path]::GetTempPath()) ("hdf5-build-" + [Guid]::NewGuid().ToString('N'))

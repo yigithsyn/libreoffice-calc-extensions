@@ -12,6 +12,12 @@
             <prop oor:name="Target" oor:type="xs:string"><value>_self</value></prop>
             <prop oor:name="Context" oor:type="xs:string"><value>com.sun.star.sheet.SpreadsheetDocument</value></prop>
           </node>
+          <node oor:name="org.yigithsyn.calc.hdfreader.import_frequency" oor:op="replace">
+            <prop oor:name="Title" oor:type="xs:string"><value xml:lang="en">Import Radiation Pattern by frequency...</value><value xml:lang="tr">Radiation Pattern'i Frekansa Göre İçe Aktar...</value></prop>
+            <prop oor:name="URL" oor:type="xs:string"><value>service:org.yigithsyn.calc.hdfreader.Import?import_frequency</value></prop>
+            <prop oor:name="Target" oor:type="xs:string"><value>_self</value></prop>
+            <prop oor:name="Context" oor:type="xs:string"><value>com.sun.star.sheet.SpreadsheetDocument</value></prop>
+          </node>
         </node>
       </node>
     </node>

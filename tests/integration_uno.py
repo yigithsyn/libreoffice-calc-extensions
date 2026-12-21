@@ -44,3 +44,23 @@ try:
     print("UNO integration OK: 205758 data rows, 354 attributes")
 finally:
     document.close(True)
+
+frequency_document = importer.import_frequency_file(
+    str(root / "test.hdf"), "/Radiation Pattern/Radiation Pattern"
+)
+try:
+    frequency_sheets = frequency_document.Sheets
+    assert frequency_sheets.getCount() == 22
+    first_frequency = frequency_sheets.getByName("9.5125 GHz")
+    assert first_frequency.getCellByPosition(0, 0).String == "Pol"
+    assert first_frequency.getCellByPosition(1, 0).String == "x"
+    assert first_frequency.getCellByPosition(2, 0).String == "y"
+    assert first_frequency.getCellByPosition(3, 0).String == "re"
+    assert first_frequency.getCellByPosition(4, 0).String == "im"
+    assert abs(first_frequency.getCellByPosition(3, 1).Value - (-0.0008160336292348802)) < 1e-15
+    assert abs(first_frequency.getCellByPosition(4, 1).Value - 0.0023485326673835516) < 1e-15
+    assert frequency_sheets.getByName("10.0125 GHz")
+    assert frequency_sheets.getByName("Attributes").getCellByPosition(0, 354).String
+    print("UNO frequency integration OK: 21 frequency sheets, 354 attributes")
+finally:
+    frequency_document.close(True)

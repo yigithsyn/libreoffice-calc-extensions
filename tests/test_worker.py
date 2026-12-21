@@ -63,6 +63,46 @@ class WorkerTests(unittest.TestCase):
                 rows = [x["values"] for x in lines if x["type"] == "data"]
                 self.assertEqual(rows, [[0, "[1, 2, 3]"], [1, "[4, 5, 6]"]])
 
+    def test_frequency_export_splits_dimension_into_sheet_records(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "frequency.h5"
+            with h5py.File(path, "w") as file:
+                axes = {}
+                for name, values in (
+                    ("Pol", [0, 90]),
+                    ("x", [-1.0, 1.0]),
+                    ("y", [-2.0, 2.0]),
+                    ("Frequency", [10_000_000_000.0, 20_000_000_000.0]),
+                ):
+                    axes[name] = file.create_dataset(name, data=values)
+                    axes[name].make_scale(name)
+                data = file.create_dataset(
+                    "Radiation Pattern/Radiation Pattern",
+                    data=np.arange(16).reshape(2, 2, 2, 2)
+                    + 1j * np.arange(16).reshape(2, 2, 2, 2),
+                )
+                for index, name in enumerate(("Pol", "x", "y", "Frequency")):
+                    data.dims[index].label = name
+                    data.dims[index].attach_scale(axes[name])
+                data.attrs["unit"] = "V"
+                output = io.StringIO()
+                worker.export_by_frequency(file, data.name, output)
+
+            records = [json.loads(line) for line in output.getvalue().splitlines()]
+            headers = [record for record in records if record["type"] == "frequency_header"]
+            rows = [record["values"] for record in records if record["type"] == "data"]
+            self.assertEqual([header["frequency"] for header in headers], [10.0, 20.0])
+            self.assertEqual(
+                headers[0]["values"],
+                ["Pol", "x", "y", "real", "imag"],
+            )
+            self.assertEqual(rows[0], [0, -1.0, -2.0, 0.0, 0.0])
+            self.assertEqual(rows[8], [0, -1.0, -2.0, 1.0, 1.0])
+            self.assertIn(
+                ["/Radiation Pattern/Radiation Pattern", "unit", "V"],
+                [record["values"] for record in records if record["type"] == "attribute"],
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

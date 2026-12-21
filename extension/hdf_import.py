@@ -1,6 +1,8 @@
 import json
 import os
+import importlib.util
 import subprocess
+import sys
 import tempfile
 
 import uno
@@ -9,6 +11,7 @@ from com.sun.star.task import XJobExecutor
 
 
 SERVICE = "org.yigithsyn.calc.hdfreader.Import"
+FREQUENCY_DATASET = "/Radiation Pattern/Radiation Pattern"
 
 
 class Importer(unohelper.Base, XJobExecutor):
@@ -64,26 +67,55 @@ class Importer(unohelper.Base, XJobExecutor):
             dialog.dispose()
 
     def run_worker(self, args, output):
-        if os.name != "nt":
-            raise RuntimeError("Bu eklenti paketi yalnizca Windows icindir.")
-        worker = os.path.join(os.path.dirname(__file__), "hdf_worker.exe")
-        if not os.path.isfile(worker):
-            raise RuntimeError("Paketlenmis HDF5 okuyucu bulunamadi. Eklentiyi yeniden kurun.")
-        environment = os.environ.copy()
-        environment.pop("PYTHONHOME", None)
-        environment.pop("PYTHONPATH", None)
-        environment["PYTHONUTF8"] = "1"
-        process = subprocess.run(
-            [worker] + args,
-            stdout=output, stderr=subprocess.PIPE, env=environment,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-        if process.returncode:
-            error = process.stderr.decode("utf-8", errors="replace").strip()
-            raise RuntimeError(error or "HDF5 okuyucu basarisiz oldu (kod {}).".format(process.returncode))
+        if os.name == "nt":
+            worker_path = os.path.join(os.path.dirname(__file__), "hdf_worker.exe")
+            if not os.path.isfile(worker_path):
+                raise RuntimeError("Paketlenmis HDF5 okuyucu bulunamadi. Eklentiyi yeniden kurun.")
+            environment = os.environ.copy()
+            environment.pop("PYTHONHOME", None)
+            environment.pop("PYTHONPATH", None)
+            environment["PYTHONUTF8"] = "1"
+            process = subprocess.run(
+                [worker_path] + args,
+                stdout=output,
+                stderr=subprocess.PIPE,
+                env=environment,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+            if process.returncode:
+                error = process.stderr.decode("utf-8", errors="replace").strip()
+                raise RuntimeError(error or "HDF5 okuyucu basarisiz oldu (kod {}).".format(process.returncode))
+            return
+        if not sys.platform.startswith("linux"):
+            raise RuntimeError("Bu eklenti Windows ve Linux ortamlarini destekler.")
+
+        worker_path = os.path.join(os.path.dirname(__file__), "hdf_worker.py")
+        spec = importlib.util.spec_from_file_location("hdf_worker", worker_path)
+        if spec is None or spec.loader is None:
+            raise RuntimeError("HDF5 okuyucu dosyasi yuklenemedi. Eklentiyi yeniden kurun.")
+        worker = importlib.util.module_from_spec(spec)
+        try:
+            spec.loader.exec_module(worker)
+        except ModuleNotFoundError as exc:
+            if exc.name in ("h5py", "numpy"):
+                raise RuntimeError(
+                    "HDF5 aktarimi icin LibreOffice Python ortaminda h5py ve NumPy gereklidir."
+                ) from exc
+            raise
+
+        if args[0] == "list" and len(args) == 2:
+            output.write(json.dumps(worker.list_datasets(args[1]), ensure_ascii=False))
+            return
+        if args[0] == "export" and len(args) == 3:
+            worker.export_path(args[1], args[2], output)
+            return
+        if args[0] == "frequency_export" and len(args) == 3:
+            worker.export_by_frequency_path(args[1], args[2], output)
+            return
+        raise ValueError("Gecersiz HDF5 okuyucu islemi.")
 
     def import_file(self, path, dataset):
-        with tempfile.TemporaryFile(mode="w+b") as output:
+        with tempfile.TemporaryFile(mode="w+t", encoding="utf-8") as output:
             self.run_worker(["export", path, dataset], output)
             output.seek(0)
             desktop = self.service("com.sun.star.frame.Desktop")
@@ -109,11 +141,87 @@ class Importer(unohelper.Base, XJobExecutor):
                         batch.clear()
 
                 for line in output:
-                    item = json.loads(line.decode("utf-8"))
+                    item = json.loads(line)
                     if item["type"] == "attributes_header":
                         flush()
                         current, row_number = attr_sheet, 0
                     values = tuple(float(value) if isinstance(value, (int, float)) else value for value in item["values"])
+                    batch.append(values)
+                    if len(batch) == 1000:
+                        flush()
+                flush()
+                return document
+            except Exception:
+                document.close(True)
+                raise
+
+    @staticmethod
+    def frequency_sheet_name(value, index, used_names):
+        name = format(value, ".15g") + " GHz"
+        for character in '[]:*?/\\':
+            name = name.replace(character, "_")
+        name = name.strip().strip("'")[:31]
+        if not name:
+            name = "Frequency {}".format(index + 1)
+
+        candidate = name
+        suffix_number = 2
+        while candidate.casefold() in used_names:
+            suffix = " ({})".format(suffix_number)
+            candidate = name[:31 - len(suffix)] + suffix
+            suffix_number += 1
+        used_names.add(candidate.casefold())
+        return candidate
+
+    def import_frequency_file(self, path, dataset):
+        with tempfile.TemporaryFile(mode="w+t", encoding="utf-8") as output:
+            self.run_worker(["frequency_export", path, dataset], output)
+            output.seek(0)
+            desktop = self.service("com.sun.star.frame.Desktop")
+            document = desktop.loadComponentFromURL("private:factory/scalc", "_blank", 0, ())
+            if document is None:
+                raise RuntimeError("Yeni Calc belgesi olusturulamadi.")
+            try:
+                sheets = document.getSheets()
+                current = sheets.getByIndex(0)
+                existing_names = {"attributes"}
+                frequency_index = 0
+                batch = []
+                row_number = 0
+
+                def flush():
+                    nonlocal row_number
+                    if batch:
+                        width = len(batch[0])
+                        current.getCellRangeByPosition(
+                            0, row_number, width - 1, row_number + len(batch) - 1
+                        ).setDataArray(tuple(batch))
+                        row_number += len(batch)
+                        batch.clear()
+
+                for line in output:
+                    item = json.loads(line)
+                    if item["type"] == "frequency_header":
+                        flush()
+                        sheet_name = self.frequency_sheet_name(
+                            item["frequency"], frequency_index, existing_names
+                        )
+                        if frequency_index == 0:
+                            current.setName(sheet_name)
+                        else:
+                            sheets.insertNewByName(sheet_name, sheets.getCount())
+                            current = sheets.getByName(sheet_name)
+                        frequency_index += 1
+                        row_number = 0
+                    elif item["type"] == "attributes_header":
+                        flush()
+                        sheets.insertNewByName("Attributes", sheets.getCount())
+                        current = sheets.getByName("Attributes")
+                        row_number = 0
+                    values = tuple(
+                        float(value) if isinstance(value, (int, float)) else value
+                        for value in item["values"]
+                    )
                     batch.append(values)
                     if len(batch) == 1000:
                         flush()
@@ -128,7 +236,10 @@ class Importer(unohelper.Base, XJobExecutor):
             path = self.pick_file("HDF5 dosyasi secin", "HDF5", "*.hdf;*.h5;*.hdf5;*.he5")
             if not path:
                 return
-            with tempfile.TemporaryFile(mode="w+b") as output:
+            if args == "import_frequency":
+                self.import_frequency_file(path, FREQUENCY_DATASET)
+                return
+            with tempfile.TemporaryFile(mode="w+t", encoding="utf-8") as output:
                 self.run_worker(["list", path], output)
                 output.seek(0)
                 datasets = json.load(output)
