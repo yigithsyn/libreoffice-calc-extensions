@@ -8,12 +8,17 @@ değiştirilmez.
 
 Calc'ta **HDF5 → HDF5 İçe Aktar...** menüsünü açın, dosyayı seçin ve aktarmak
 istediğiniz veri kümesini belirleyin. Eklenti aktarımı yeni bir Calc belgesinde
-oluşturur.
+oluşturur ve kaynak HDF5 dosyasının bulunduğu klasöre, aynı dosya adıyla `.ods`
+uzantısında kaydeder. Hedef dosya zaten varsa üzerine yazmadan `_2`, `_3` gibi
+artan sayılı bir suffix ekleyerek ilk boş adı kullanır.
 
 **Radiation Pattern'i Frekansa Göre İçe Aktar...** seçeneği,
 `/Radiation Pattern/Radiation Pattern` veri kümesini frekans eksenindeki her
 değer için ayrı bir sayfaya aktarır. Sayfa adları GHz cinsinden frekans
-değerlerinden üretilir.
+değerlerinden üretilir; `Attributes` sayfası ilk sırada, frekans sayfalarının
+önünde yer alır. Frekans sayfalarının başlık satırı kalın yazılır; `re` ve `im`
+değerlerinden `amp = SQRT(re^2 + im^2)` ve `dB = 20*LOG10(amp)` formülleriyle
+hesaplanan sütunlar eklenir.
 
 ## Aktarım düzeni
 

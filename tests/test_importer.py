@@ -52,6 +52,61 @@ class WorkerLaunchTests(unittest.TestCase):
         self.assertEqual(first, "9.5125 GHz")
         self.assertEqual(duplicate, "9.5125 GHz (2)")
 
+    def test_saves_ods_next_to_source_with_ods_filter(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "measurements.hdf5"
+            document = Mock()
+
+            self.importer.save_as_ods(document, str(source))
+
+            saved_url, properties = document.storeAsURL.call_args.args
+            self.assertEqual(
+                module.uno.fileUrlToSystemPath(saved_url),
+                str(source.with_suffix(".ods")),
+            )
+            self.assertEqual(
+                {property_value.Name: property_value.Value for property_value in properties},
+                {"FilterName": "calc8", "Overwrite": False},
+            )
+
+    def test_saves_with_incrementing_suffix_when_ods_exists(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "measurements.hdf5"
+            source.with_suffix(".ods").touch()
+            source.with_name("measurements_2.ods").touch()
+            document = Mock()
+
+            self.importer.save_as_ods(document, str(source))
+
+            saved_url, _ = document.storeAsURL.call_args.args
+            self.assertEqual(
+                module.uno.fileUrlToSystemPath(saved_url),
+                str(source.with_name("measurements_3.ods")),
+            )
+
+    def test_trigger_saves_both_import_modes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "measurements.hdf5"
+            for args in ("", "import_frequency"):
+                with self.subTest(args=args):
+                    document = Mock()
+                    self.importer.pick_file = Mock(return_value=str(source))
+                    self.importer.run_worker = Mock(
+                        side_effect=lambda worker_args, output: output.write(
+                            json.dumps([{"path": "/values"}])
+                        )
+                    )
+                    self.importer.select_dataset = Mock(return_value="/values")
+                    self.importer.import_file = Mock(return_value=document)
+                    self.importer.import_frequency_file = Mock(return_value=document)
+                    self.importer.save_as_ods = Mock()
+                    self.importer.message = Mock()
+
+                    self.importer.trigger(args)
+
+                    self.importer.save_as_ods.assert_called_once_with(document, str(source))
+                    self.importer.message.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -183,10 +183,15 @@ class Importer(unohelper.Base, XJobExecutor):
                 raise RuntimeError("Yeni Calc belgesi olusturulamadi.")
             try:
                 sheets = document.getSheets()
-                current = sheets.getByIndex(0)
+                attributes_sheet = sheets.getByIndex(0)
+                attributes_sheet.setName("Attributes")
+                current = attributes_sheet
                 existing_names = {"attributes"}
                 frequency_index = 0
+                complex_columns = False
+                amp_column = 0
                 batch = []
+                formula_batch = []
                 row_number = 0
 
                 def flush():
@@ -196,8 +201,21 @@ class Importer(unohelper.Base, XJobExecutor):
                         current.getCellRangeByPosition(
                             0, row_number, width - 1, row_number + len(batch) - 1
                         ).setDataArray(tuple(batch))
+                        if formula_batch and formula_batch[0] is not None:
+                            current.getCellRangeByPosition(
+                                amp_column, row_number, amp_column + 1, row_number + len(batch) - 1
+                            ).setFormulaArray(tuple(formula_batch))
                         row_number += len(batch)
                         batch.clear()
+                        formula_batch.clear()
+
+                def column_name(index):
+                    name = ""
+                    while index >= 0:
+                        index, remainder = divmod(index, 26)
+                        name = chr(65 + remainder) + name
+                        index -= 1
+                    return name
 
                 for line in output:
                     item = json.loads(line)
@@ -206,23 +224,52 @@ class Importer(unohelper.Base, XJobExecutor):
                         sheet_name = self.frequency_sheet_name(
                             item["frequency"], frequency_index, existing_names
                         )
-                        if frequency_index == 0:
-                            current.setName(sheet_name)
-                        else:
-                            sheets.insertNewByName(sheet_name, sheets.getCount())
-                            current = sheets.getByName(sheet_name)
-                        frequency_index += 1
+                        sheets.insertNewByName(sheet_name, sheets.getCount())
+                        current = sheets.getByName(sheet_name)
                         row_number = 0
+                        headers = list(item["values"])
+                        complex_columns = (
+                            len(headers) >= 2
+                            and [str(value).casefold() for value in headers[-2:]] == ["re", "im"]
+                        )
+                        if complex_columns:
+                            amp_column = len(headers)
+                            headers.extend(("amp", "dB"))
+                        batch.append(tuple(headers))
+                        formula_batch.append(None)
+                        flush()
+                        header_range = current.getCellRangeByPosition(
+                            0, 0, len(headers) - 1, 0
+                        )
+                        header_range.CharWeight = uno.getConstantByName(
+                            "com.sun.star.awt.FontWeight.BOLD"
+                        )
+                        frequency_index += 1
+                        continue
                     elif item["type"] == "attributes_header":
                         flush()
-                        sheets.insertNewByName("Attributes", sheets.getCount())
-                        current = sheets.getByName("Attributes")
+                        current = attributes_sheet
+                        complex_columns = False
                         row_number = 0
                     values = tuple(
                         float(value) if isinstance(value, (int, float)) else value
                         for value in item["values"]
                     )
+                    formulas = None
+                    if item["type"] == "data" and complex_columns:
+                        spreadsheet_row = row_number + len(batch) + 1
+                        real_column = column_name(len(values) - 2)
+                        imaginary_column = column_name(len(values) - 1)
+                        amp_column_name = column_name(amp_column)
+                        formulas = (
+                            "=SQRT({}{}^2+{}{}^2)".format(
+                                real_column, spreadsheet_row, imaginary_column, spreadsheet_row
+                            ),
+                            "=20*LOG10({}{})".format(amp_column_name, spreadsheet_row),
+                        )
+                        values += ("", "")
                     batch.append(values)
+                    formula_batch.append(formulas)
                     if len(batch) == 1000:
                         flush()
                 flush()
@@ -231,23 +278,44 @@ class Importer(unohelper.Base, XJobExecutor):
                 document.close(True)
                 raise
 
+    def save_as_ods(self, document, source_path):
+        base_path = os.path.splitext(source_path)[0]
+        output_path = base_path + ".ods"
+        suffix = 2
+        while os.path.exists(output_path):
+            output_path = "{}_{}.ods".format(base_path, suffix)
+            suffix += 1
+
+        filter_property = uno.createUnoStruct("com.sun.star.beans.PropertyValue")
+        filter_property.Name = "FilterName"
+        filter_property.Value = "calc8"
+        overwrite_property = uno.createUnoStruct("com.sun.star.beans.PropertyValue")
+        overwrite_property.Name = "Overwrite"
+        overwrite_property.Value = False
+        document.storeAsURL(
+            uno.systemPathToFileUrl(output_path),
+            (filter_property, overwrite_property),
+        )
+
     def trigger(self, args):
         try:
             path = self.pick_file("HDF5 dosyasi secin", "HDF5", "*.hdf;*.h5;*.hdf5;*.he5")
             if not path:
                 return
             if args == "import_frequency":
-                self.import_frequency_file(path, FREQUENCY_DATASET)
-                return
-            with tempfile.TemporaryFile(mode="w+t", encoding="utf-8") as output:
-                self.run_worker(["list", path], output)
-                output.seek(0)
-                datasets = json.load(output)
-            if not datasets:
-                raise ValueError("Dosyada veri kumesi bulunamadi.")
-            selected = self.select_dataset(datasets)
-            if selected:
-                self.import_file(path, selected)
+                document = self.import_frequency_file(path, FREQUENCY_DATASET)
+            else:
+                with tempfile.TemporaryFile(mode="w+t", encoding="utf-8") as output:
+                    self.run_worker(["list", path], output)
+                    output.seek(0)
+                    datasets = json.load(output)
+                if not datasets:
+                    raise ValueError("Dosyada veri kumesi bulunamadi.")
+                selected = self.select_dataset(datasets)
+                if not selected:
+                    return
+                document = self.import_file(path, selected)
+            self.save_as_ods(document, path)
         except Exception as exc:
             self.message("HDF5 ice aktarma hatasi", str(exc))
 

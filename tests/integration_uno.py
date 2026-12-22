@@ -1,5 +1,6 @@
 """Run with LibreOffice's Python against an isolated listening LibreOffice."""
 import importlib.util
+import math
 import os
 from pathlib import Path
 
@@ -51,14 +52,22 @@ frequency_document = importer.import_frequency_file(
 try:
     frequency_sheets = frequency_document.Sheets
     assert frequency_sheets.getCount() == 22
+    assert frequency_sheets.getByIndex(0).Name == "Attributes"
+    assert frequency_sheets.getByIndex(1).Name == "9.5125 GHz"
     first_frequency = frequency_sheets.getByName("9.5125 GHz")
     assert first_frequency.getCellByPosition(0, 0).String == "Pol"
     assert first_frequency.getCellByPosition(1, 0).String == "x"
     assert first_frequency.getCellByPosition(2, 0).String == "y"
     assert first_frequency.getCellByPosition(3, 0).String == "re"
     assert first_frequency.getCellByPosition(4, 0).String == "im"
+    assert first_frequency.getCellByPosition(5, 0).String == "amp"
+    assert first_frequency.getCellByPosition(6, 0).String == "dB"
+    assert first_frequency.getCellRangeByPosition(0, 0, 6, 0).CharWeight == 150
     assert abs(first_frequency.getCellByPosition(3, 1).Value - (-0.0008160336292348802)) < 1e-15
     assert abs(first_frequency.getCellByPosition(4, 1).Value - 0.0023485326673835516) < 1e-15
+    expected_amp = (first_frequency.getCellByPosition(3, 1).Value ** 2 + first_frequency.getCellByPosition(4, 1).Value ** 2) ** 0.5
+    assert abs(first_frequency.getCellByPosition(5, 1).Value - expected_amp) < 1e-15
+    assert abs(first_frequency.getCellByPosition(6, 1).Value - 20 * math.log10(expected_amp)) < 1e-12
     assert frequency_sheets.getByName("10.0125 GHz")
     assert frequency_sheets.getByName("Attributes").getCellByPosition(0, 354).String
     print("UNO frequency integration OK: 21 frequency sheets, 354 attributes")
