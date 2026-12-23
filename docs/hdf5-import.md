@@ -60,7 +60,8 @@ Paketlenen bileşenlerin lisansları OXT arşivindeki `LICENSES` klasöründedir
 
 ## Derleme
 
-- Linux: `./build.sh --force` iki Linux eklentisini de oluşturur.
+- Linux: `./build.sh --force` tüm eklentileri oluşturur. Python Calc İşlevleri için
+  LibreOffice SDK'daki `unoidl-write` gerekir.
 - Windows 64-bit: LibreOffice ile gelen Python'a derleme bağımlılıklarını
   yükleyin ve aynı yorumlayıcıyla paketi oluşturun:
 
@@ -69,6 +70,8 @@ Paketlenen bileşenlerin lisansları OXT arşivindeki `LICENSES` klasöründedir
   .\build.ps1 -Python "C:\Program Files\LibreOffice\program\python.exe" -Force
   ```
 
-  Çıktılar `dist/hdf5-import-windows-x64.oxt` ve `dist/calc-calendar.oxt`
-  dosyalarıdır. Betik gerektiğinde LibreOffice'in Python çekirdeğini doğrudan
-  kullanır.
+  Betik gerektiğinde LibreOffice'in Python çekirdeğini doğrudan kullanır.
+  Python Calc İşlevleri eklentisinin UNO tür kaydı için LibreOffice SDK
+  gereklidir; otomatik algılanmazsa `LIBREOFFICE_PROGRAM_DIR` ve
+  `LIBREOFFICE_SDK_BIN` değişkenlerini ayarlayın. Üç OXT paketi de `dist/`
+  altında oluşturulur.

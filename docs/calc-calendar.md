@@ -40,7 +40,9 @@ korunur.
 
 ## Derleme
 
-- Linux: `./build.sh --force` iki eklentiyi de oluşturur.
+- Linux: `./build.sh --force` tüm eklentileri oluşturur (Python Calc İşlevleri
+  için LibreOffice SDK gereklidir).
 - Windows 64-bit: `.\build.ps1 -Python "C:\Program Files\LibreOffice\program\python.exe" -Force`
-  iki eklentiyi de oluşturur. Bağımlılıklar için
+  eklentileri oluşturur. Python Calc İşlevleri eklentisinin tür kaydı için
+  LibreOffice SDK gereklidir. Bağımlılıklar için
   [HDF5 derleme talimatlarına](./hdf5-import.md#derleme) bakın.

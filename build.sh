@@ -37,7 +37,9 @@ with ZipFile(sys.argv[3], "w", ZIP_DEFLATED) as archive:
     for name in calendar_files:
         archive.write(root / "calendar-extension" / name, name)
 PY
+python3 "$root/pycalc-extension/build.py"
 mv -f "$hdf_temporary" "$hdf_output"
 mv -f "$calendar_temporary" "$calendar_output"
 echo "Olusturuldu: $hdf_output"
 echo "Olusturuldu: $calendar_output"
+echo "Olusturuldu: $output_dir/calc-python-functions.oxt"
