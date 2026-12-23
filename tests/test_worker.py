@@ -2,9 +2,11 @@ import contextlib
 import importlib.util
 import io
 import json
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import h5py
 import numpy as np
@@ -119,6 +121,35 @@ class WorkerTests(unittest.TestCase):
                 ["/Radiation Pattern/Radiation Pattern", "unit", "V"],
                 [record["values"] for record in records if record["type"] == "attribute"],
             )
+
+    def test_frequency_export_cli_command(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "frequency.h5"
+            with h5py.File(path, "w") as file:
+                frequency = file.create_dataset("Frequency", data=[10_000_000_000.0])
+                frequency.make_scale("Frequency")
+                data = file.create_dataset(
+                    "Radiation Pattern/Radiation Pattern", data=np.array([1 + 2j])
+                )
+                data.dims[0].label = "Frequency"
+                data.dims[0].attach_scale(frequency)
+            output = io.StringIO()
+            with patch.object(
+                sys,
+                "argv",
+                [
+                    "hdf_worker.py",
+                    "frequency_export",
+                    str(path),
+                    "/Radiation Pattern/Radiation Pattern",
+                ],
+            ), contextlib.redirect_stdout(output):
+                worker.main()
+
+        records = [json.loads(line) for line in output.getvalue().splitlines()]
+        self.assertEqual(records[0]["type"], "frequency_header")
+        self.assertEqual(records[0]["frequency"], 10.0)
+        self.assertEqual(records[1], {"type": "data", "values": [1.0, 2.0]})
 
 
 if __name__ == "__main__":

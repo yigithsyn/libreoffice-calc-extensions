@@ -256,12 +256,17 @@ def export_by_frequency_path(file_path, dataset_path, output):
 
 def main():
     if len(sys.argv) not in (3, 4):
-        raise ValueError("Kullanim: hdf_worker.py list dosya | export dosya veri_kumesi")
+        raise ValueError(
+            "Kullanim: hdf_worker.py list dosya | export dosya veri_kumesi | "
+            "frequency_export dosya veri_kumesi"
+        )
     with h5py.File(sys.argv[2], "r") as file:
         if sys.argv[1] == "list" and len(sys.argv) == 3:
             emit(datasets(file))
         elif sys.argv[1] == "export" and len(sys.argv) == 4:
             export(file, sys.argv[3])
+        elif sys.argv[1] == "frequency_export" and len(sys.argv) == 4:
+            export_by_frequency(file, sys.argv[3], sys.stdout)
         else:
             raise ValueError("Gecersiz islem.")
 
