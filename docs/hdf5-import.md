@@ -1,14 +1,15 @@
-# HDF5 içe aktarma eklentisi
+# AMS .adf Import eklentisi
 
-LibreOffice Calc menüsünden HDF5 dosyası ve veri kümesi seçerek verileri yeni
-bir Calc çalışma kitabına aktarır. Kaynak dosya ve açık çalışma kitabı
-değiştirilmez.
+LibreOffice Calc menüsünden HDF5 biçimindeki `.adf` veya HDF5 dosyası ve veri
+kümesi seçerek verileri yeni bir Calc çalışma kitabına aktarır. Kaynak dosya ve
+açık çalışma kitabı değiştirilmez. HDF5 biçiminde olmayan `.adf` dosyaları
+desteklenmez.
 
 ## Kullanım
 
-Calc'ta **HDF5 → HDF5 İçe Aktar...** menüsünü açın, dosyayı seçin ve aktarmak
-istediğiniz veri kümesini belirleyin. Eklenti aktarımı yeni bir Calc belgesinde
-oluşturur ve kaynak HDF5 dosyasının bulunduğu klasöre, aynı dosya adıyla `.ods`
+Calc'ta **AMS .adf Import → HDF5 İçe Aktar...** menüsünü açın, dosyayı seçin
+ve aktarmak istediğiniz veri kümesini belirleyin. Eklenti aktarımı yeni bir Calc
+belgesinde oluşturur ve kaynak dosyanın bulunduğu klasöre, aynı dosya adıyla `.ods`
 uzantısında kaydeder. Hedef dosya zaten varsa üzerine yazmadan `_2`, `_3` gibi
 artan sayılı bir suffix ekleyerek ilk boş adı kullanır.
 
@@ -60,8 +61,7 @@ Paketlenen bileşenlerin lisansları OXT arşivindeki `LICENSES` klasöründedir
 
 ## Derleme
 
-- Linux: `./build.sh --force` tüm eklentileri oluşturur. Python Calc İşlevleri için
-  LibreOffice SDK'daki `unoidl-write` gerekir.
+- Linux: `./build.sh --force` tüm eklentileri oluşturur.
 - Windows 64-bit: LibreOffice ile gelen Python'a derleme bağımlılıklarını
   yükleyin ve aynı yorumlayıcıyla paketi oluşturun:
 
@@ -71,7 +71,4 @@ Paketlenen bileşenlerin lisansları OXT arşivindeki `LICENSES` klasöründedir
   ```
 
   Betik gerektiğinde LibreOffice'in Python çekirdeğini doğrudan kullanır.
-  Python Calc İşlevleri eklentisinin UNO tür kaydı için LibreOffice SDK
-  gereklidir; otomatik algılanmazsa `LIBREOFFICE_PROGRAM_DIR` ve
-  `LIBREOFFICE_SDK_BIN` değişkenlerini ayarlayın. Üç OXT paketi de `dist/`
-  altında oluşturulur.
+  İki OXT paketi de `dist/` altında oluşturulur.

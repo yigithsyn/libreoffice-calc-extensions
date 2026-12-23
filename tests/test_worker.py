@@ -16,6 +16,23 @@ spec.loader.exec_module(worker)
 
 
 class WorkerTests(unittest.TestCase):
+    def test_reads_hdf5_data_from_adf_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "sample.adf"
+            with h5py.File(path, "w") as file:
+                file.create_dataset("values", data=[4, 9])
+
+            datasets = worker.list_datasets(str(path))
+            output = io.StringIO()
+            worker.export_path(str(path), "/values", output)
+
+        self.assertEqual(datasets[0]["path"], "/values")
+        records = [json.loads(line) for line in output.getvalue().splitlines()]
+        self.assertEqual(
+            [record["values"] for record in records if record["type"] == "data"],
+            [[0, 4], [1, 9]],
+        )
+
     def test_scales_complex_and_attributes(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "sample.h5"

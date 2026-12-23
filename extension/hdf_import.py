@@ -299,7 +299,7 @@ class Importer(unohelper.Base, XJobExecutor):
 
     def trigger(self, args):
         try:
-            path = self.pick_file("HDF5 dosyasi secin", "HDF5", "*.hdf;*.h5;*.hdf5;*.he5")
+            path = self.pick_file("ADF veya HDF5 dosyasi secin", "ADF / HDF5", "*.adf;*.hdf;*.h5;*.hdf5;*.he5")
             if not path:
                 return
             if args == "import_frequency":

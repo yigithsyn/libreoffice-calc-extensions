@@ -104,6 +104,11 @@ class WorkerLaunchTests(unittest.TestCase):
 
                     self.importer.trigger(args)
 
+                    self.importer.pick_file.assert_called_once_with(
+                        "ADF veya HDF5 dosyasi secin",
+                        "ADF / HDF5",
+                        "*.adf;*.hdf;*.h5;*.hdf5;*.he5",
+                    )
                     self.importer.save_as_ods.assert_called_once_with(document, str(source))
                     self.importer.message.assert_not_called()
 

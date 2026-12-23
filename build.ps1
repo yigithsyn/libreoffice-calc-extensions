@@ -7,9 +7,8 @@ $root = $PSScriptRoot
 $outputDir = Join-Path $root 'dist'
 $output = Join-Path $outputDir 'hdf5-import-windows-x64.oxt'
 $calendarOutput = Join-Path $outputDir 'calc-calendar.oxt'
-$pycalcOutput = Join-Path $outputDir 'calc-python-functions.oxt'
 if (-not $IsWindows -and $env:OS -ne 'Windows_NT') { throw 'Windows uzerinde derleme gereklidir.' }
-foreach ($target in @($output, $calendarOutput, $pycalcOutput)) {
+foreach ($target in @($output, $calendarOutput)) {
     if ((Test-Path $target) -and -not $Force) { throw "Cikti zaten mevcut: $target. Yeniden olusturmak icin -Force kullanin." }
 }
 $null = New-Item -ItemType Directory -Path $outputDir -Force
@@ -41,13 +40,10 @@ try {
     $calendarFiles = 'META-INF', 'Addons.xcu', 'Jobs.xcu', 'description.xml', 'calc_calendar.py', 'calendar_core.py' | ForEach-Object { Join-Path $root "calendar-extension\$_" }
     $calendarZip = Join-Path $temp 'calc-calendar.zip'
     Compress-Archive -Path $calendarFiles -DestinationPath $calendarZip
-    & $Python (Join-Path $root 'pycalc-extension\build.py')
-    if ($LASTEXITCODE -ne 0) { throw "Python Calc islevleri eklentisi olusturulamadi (kod $LASTEXITCODE)." }
     Move-Item -LiteralPath $zip -Destination $output -Force:$Force
     Move-Item -LiteralPath $calendarZip -Destination $calendarOutput -Force:$Force
     Write-Host "Olusturuldu: $output"
     Write-Host "Olusturuldu: $calendarOutput"
-    Write-Host "Olusturuldu: $pycalcOutput"
 }
 finally {
     $env:PATH = $originalPath

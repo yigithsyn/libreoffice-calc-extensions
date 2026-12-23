@@ -3,7 +3,7 @@
   <node oor:name="AddonUI">
     <node oor:name="OfficeMenuBar">
       <node oor:name="org.yigithsyn.calc.hdfreader.menu" oor:op="replace">
-        <prop oor:name="Title" oor:type="xs:string"><value>HDF5</value></prop>
+        <prop oor:name="Title" oor:type="xs:string"><value>AMS .adf Import</value></prop>
         <prop oor:name="Context" oor:type="xs:string"><value>com.sun.star.sheet.SpreadsheetDocument</value></prop>
         <node oor:name="Submenu">
           <node oor:name="org.yigithsyn.calc.hdfreader.import" oor:op="replace">

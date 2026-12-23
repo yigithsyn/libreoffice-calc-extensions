@@ -20,7 +20,7 @@ importer = module.Importer(context)
 
 class TriggerTest(module.Importer):
     def pick_file(self, title, filter_name, pattern):
-        assert filter_name == "HDF5", "Unexpected Python file picker"
+        assert filter_name == "ADF / HDF5", "Unexpected Python file picker"
         return str(root / "test.hdf")
 
     def select_dataset(self, datasets):
