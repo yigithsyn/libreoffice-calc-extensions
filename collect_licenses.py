@@ -24,5 +24,8 @@ for name in ("h5py", "numpy", "pyinstaller"):
 base = Path(sys.base_prefix)
 python_license = next((base / name for name in ("LICENSE.txt", "LICENSE_PYTHON.txt") if (base / name).is_file()), None)
 if python_license is None:
-    raise RuntimeError(f"No Python license file found in {base}")
+    libreoffice_license = base.parent.parent / "license.txt"
+    if not libreoffice_license.is_file() or "PYTHON SOFTWARE FOUNDATION LICENSE" not in libreoffice_license.read_text(encoding="utf-8"):
+        raise RuntimeError(f"No Python license file found in {base} or {libreoffice_license}")
+    python_license = libreoffice_license
 (destination / "python.txt").write_text(python_license.read_text(encoding="utf-8"), encoding="utf-8")

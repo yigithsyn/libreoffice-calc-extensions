@@ -11,4 +11,4 @@ her eklentinin kendi belgesindedir.
 ## Derleme
 
 - Linux: `./build.sh --force` tüm Linux eklentilerini `dist/` altında oluşturur.
-- Windows 64-bit: `.\build.ps1 -Python C:\yol\python.exe -Force` HDF5 eklentisini oluşturur.
+- Windows 64-bit: LibreOffice Python'u ile iki eklenti oluşturulur; bkz. [derleme talimatları](./docs/hdf5-import.md#derleme).

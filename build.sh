@@ -32,7 +32,7 @@ with ZipFile(sys.argv[2], "w", ZIP_DEFLATED) as archive:
     for name in hdf_files:
         archive.write(root / "extension" / name, name)
 
-calendar_files = ("META-INF/manifest.xml", "Addons.xcu", "description.xml", "calc_calendar.py", "calendar_core.py")
+calendar_files = ("META-INF/manifest.xml", "Addons.xcu", "Jobs.xcu", "description.xml", "calc_calendar.py", "calendar_core.py")
 with ZipFile(sys.argv[3], "w", ZIP_DEFLATED) as archive:
     for name in calendar_files:
         archive.write(root / "calendar-extension" / name, name)

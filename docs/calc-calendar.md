@@ -26,6 +26,13 @@ ay sayfaları bu verilerden oluşturulur. Eklentiyi güncellemek veya yeniden
 kurmak etkinlikleri silmez; çalışma kitabını kaydettiğinizden ve gizli veri
 sayfasını silmediğinizden emin olun.
 
+**Sayfa → Sayfayı Göster** ile `Calendar Events` sayfasını görünür yaparak
+etkinlikleri elle de ekleyebilir, düzenleyebilir veya silebilirsiniz. Tarih ve
+saatler Calc tarih/saat hücresi ya da sırasıyla `YYYY-MM-DD` ve `HH:MM` metni
+olabilir. Başlık, tarih, başlangıç ve bitiş tamamlandığında takvim otomatik
+güncellenir; eksik satırlar tamamlanana kadar gösterilmez. Geçersiz değerlerde
+satır numarasıyla hata gösterilir. Açıklama isteğe bağlıdır.
+
 Bu eklenti harici takvim eşitlemesi yapmaz. Etkinlikler çalışma kitabına özgüdür;
 ayrı bir Calc belgesi ayrı bir etkinlik listesi kullanır. Takvim başka bir yıla
 güncellendiğinde 12 ay sayfası o yılı gösterir; etkinlik kayıtları gizli sayfada
@@ -33,5 +40,7 @@ korunur.
 
 ## Derleme
 
-- Yalnız takvim: `./build-calendar.sh --force`
-- Linux'taki tüm eklentiler: `./build.sh --force`
+- Linux: `./build.sh --force` iki eklentiyi de oluşturur.
+- Windows 64-bit: `.\build.ps1 -Python "C:\Program Files\LibreOffice\program\python.exe" -Force`
+  iki eklentiyi de oluşturur. Bağımlılıklar için
+  [HDF5 derleme talimatlarına](./hdf5-import.md#derleme) bakın.

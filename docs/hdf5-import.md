@@ -61,5 +61,14 @@ Paketlenen bileşenlerin lisansları OXT arşivindeki `LICENSES` klasöründedir
 ## Derleme
 
 - Linux: `./build.sh --force` iki Linux eklentisini de oluşturur.
-- Windows 64-bit: `.\build.ps1 -Python C:\yol\python.exe -Force`
-  `dist/hdf5-import-windows-x64.oxt` paketini oluşturur.
+- Windows 64-bit: LibreOffice ile gelen Python'a derleme bağımlılıklarını
+  yükleyin ve aynı yorumlayıcıyla paketi oluşturun:
+
+  ```powershell
+  & "C:\Program Files\LibreOffice\program\python.exe" -m pip install --user -r requirements-build.txt
+  .\build.ps1 -Python "C:\Program Files\LibreOffice\program\python.exe" -Force
+  ```
+
+  Çıktılar `dist/hdf5-import-windows-x64.oxt` ve `dist/calc-calendar.oxt`
+  dosyalarıdır. Betik gerektiğinde LibreOffice'in Python çekirdeğini doğrudan
+  kullanır.

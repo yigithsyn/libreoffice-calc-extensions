@@ -4,7 +4,8 @@ from datetime import date, timedelta
 
 import uno
 import unohelper
-from com.sun.star.task import XJobExecutor
+from com.sun.star.task import XJob, XJobExecutor
+from com.sun.star.util import XModifyListener
 
 extension_dir = os.path.dirname(__file__)
 if extension_dir not in sys.path:
@@ -16,6 +17,7 @@ SERVICE = "org.yigithsyn.calc.calendar.Calendar"
 EVENTS_SHEET = "Calendar Events"
 SHEET_MARKER = "org.yigithsyn.calc.calendar.month"
 HEADERS = ("Title", "Date", "Start", "End", "Description")
+LISTENERS = []
 
 
 def create_control(model, name, kind, x, y, width, height, **properties):
@@ -30,6 +32,7 @@ def create_control(model, name, kind, x, y, width, height, **properties):
 
 class EventStore:
     def __init__(self, document):
+        self.document = document
         sheets = document.getSheets()
         if sheets.hasByName(EVENTS_SHEET):
             self.sheet = sheets.getByName(EVENTS_SHEET)
@@ -50,38 +53,51 @@ class EventStore:
                 "'{}' sayfasının başlıkları beklenen biçimde değil.".format(EVENTS_SHEET)
             )
 
-    def read(self):
+    def _value(self, cell, column):
+        if column not in (1, 2, 3):
+            return cell.String
+        if cell.getError():
+            raise ValueError("Tarih veya saat hücresindeki formül hatalı.")
+        if cell.getPropertyValue("FormulaResultType") != uno.Enum(
+            "com.sun.star.table.CellContentType", "VALUE"
+        ):
+            return cell.String
+        value = cell.Value
+        if column == 1:
+            if not value.is_integer():
+                raise ValueError("Tarih hücresi saat içermemelidir.")
+            null_date = self.document.getPropertyValue("NullDate")
+            try:
+                return (date(null_date.Year, null_date.Month, null_date.Day)
+                        + timedelta(days=int(value))).isoformat()
+            except (OverflowError, ValueError) as exc:
+                raise ValueError("Tarih geçerli aralığın dışında.") from exc
+        minutes = round(value * 1440)
+        if not 0 <= value < 1 or abs(value * 1440 - minutes) > 1e-6 or minutes >= 1440:
+            raise ValueError("Saatler HH:MM biçiminde olmalıdır.")
+        return "{:02d}:{:02d}".format(*divmod(minutes, 60))
+
+    def read(self, allow_incomplete=False):
+        self._validate_header()
         cursor = self.sheet.createCursor()
         cursor.gotoEndOfUsedArea(True)
         last_row = cursor.getRangeAddress().EndRow
         events = []
         for row in range(1, last_row + 1):
-            cells = tuple(
-                self.sheet.getCellByPosition(column, row).String
-                for column in range(len(HEADERS))
-            )
-            if not any(cells):
+            cells = tuple(self.sheet.getCellByPosition(column, row) for column in range(len(HEADERS)))
+            if all(cell.getType() == uno.Enum("com.sun.star.table.CellContentType", "EMPTY")
+                   for cell in cells):
                 continue
-            if not cells[0]:
-                raise RuntimeError(
-                    "{} sayfasında başlıksız etkinlik bulundu (satır {}).".format(
-                        EVENTS_SHEET, row + 1
-                    )
-                )
-            event = {
-                "title": cells[0],
-                "date": cells[1],
-                "start": cells[2],
-                "end": cells[3],
-                "description": cells[4],
-                "row": row,
-            }
-            event.update(
-                calendar_core.validate_event(
-                    event["title"], event["date"], event["start"],
-                    event["end"], event["description"],
-                )
-            )
+            if allow_incomplete and any(not cell.String.strip() for cell in cells[:4]):
+                continue
+            try:
+                values = [self._value(cell, column) for column, cell in enumerate(cells)]
+                event = calendar_core.validate_event(*values)
+            except ValueError as exc:
+                raise ValueError(
+                    "{} sayfası, satır {}: {}".format(EVENTS_SHEET, row + 1, exc)
+                ) from exc
+            event["row"] = row
             events.append(event)
         return events
 
@@ -104,6 +120,71 @@ class EventStore:
     def _write(self, row, event):
         values = tuple(event[key] for key in ("title", "date", "start", "end", "description"))
         self.sheet.getCellRangeByPosition(0, row, len(HEADERS) - 1, row).setDataArray((values,))
+
+
+class EventSheetListener(unohelper.Base, XModifyListener):
+    def __init__(self, context, document, store):
+        self.context, self.document, self.store = context, document, store
+        self.refreshing = False
+        self.last_error = None
+
+    def modified(self, event):
+        if self.refreshing:
+            return
+        self.refreshing = True
+        try:
+            sheets = self.document.getSheets()
+            months = []
+            for month in range(1, 13):
+                name = calendar_core.month_sheet_name(month)
+                if sheets.hasByName(name):
+                    marker = sheets.getByName(name).getCellByPosition(8, 0).String.split("|")
+                    if len(marker) == 3 and marker[0] == SHEET_MARKER and marker[2] == str(month):
+                        months.append((int(marker[1]), month))
+            if months:
+                events = self.store.read(allow_incomplete=True)
+                workbook = CalendarWorkbook(self.document, self.store)
+                for year, month in months:
+                    workbook._render_month(year, month, events)
+            self.last_error = None
+        except (ValueError, RuntimeError) as exc:
+            message = str(exc)
+            if message != self.last_error:
+                self.last_error = message
+                show_message(self.context, "Takvim Hatası", message, error=True)
+        finally:
+            self.refreshing = False
+
+    def disposing(self, event):
+        if self in LISTENERS:
+            LISTENERS.remove(self)
+
+
+def watch_events(context, document, store):
+    for listener in LISTENERS:
+        if listener.document == document and listener.store.sheet == store.sheet:
+            return
+    listener = EventSheetListener(context, document, store)
+    store.sheet.addModifyListener(listener)
+    LISTENERS.append(listener)
+
+
+class CalendarDocumentJob(unohelper.Base, XJob):
+    def __init__(self, context):
+        self.context = context
+
+    def execute(self, args):
+        environment = next((arg.Value for arg in args if arg.Name == "Environment"), ())
+        document = next((arg.Value for arg in environment if arg.Name == "Model"), None)
+        if (document is not None
+                and document.supportsService("com.sun.star.sheet.SpreadsheetDocument")
+                and document.getSheets().hasByName(EVENTS_SHEET)):
+            try:
+                store = EventStore(document)
+                watch_events(self.context, document, store)
+            except (ValueError, RuntimeError) as exc:
+                show_message(self.context, "Takvim Hatası", str(exc), error=True)
+        return None
 
 
 class CalendarWorkbook:
@@ -429,6 +510,7 @@ class Calendar(unohelper.Base, XJobExecutor):
             return
         try:
             store = EventStore(document)
+            watch_events(self.context, document, store)
             workbook = CalendarWorkbook(document, store)
             if args == "open":
                 year = ask_year(self.context)
@@ -465,3 +547,7 @@ class Calendar(unohelper.Base, XJobExecutor):
 
 g_ImplementationHelper = unohelper.ImplementationHelper()
 g_ImplementationHelper.addImplementation(Calendar, SERVICE, (SERVICE,))
+g_ImplementationHelper.addImplementation(
+    CalendarDocumentJob, "org.yigithsyn.calc.calendar.DocumentJob",
+    ("org.yigithsyn.calc.calendar.DocumentJob",),
+)
