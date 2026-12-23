@@ -5,7 +5,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $outputDir = Join-Path $root 'dist'
-$output = Join-Path $outputDir 'hdf5-import-windows-x64.oxt'
+$output = Join-Path $outputDir 'ams-adf-import-windows-x64.oxt'
 $calendarOutput = Join-Path $outputDir 'calc-calendar.oxt'
 if (-not $IsWindows -and $env:OS -ne 'Windows_NT') { throw 'Windows uzerinde derleme gereklidir.' }
 foreach ($target in @($output, $calendarOutput)) {

@@ -16,5 +16,5 @@ Eklentiler** üzerinden ayrıca kaldırılmalıdır.
 - Linux: `./build.sh --force` tüm eklentileri `dist/` altında oluşturur.
 - Windows 64-bit: `.\build.ps1 -Python "C:\Program Files\LibreOffice\program\python.exe" -Force` komutu eklentileri oluşturur; ayrıntılar [derleme talimatlarında](./docs/hdf5-import.md#derleme).
 
-Derleme çıktıları `hdf5-import-linux.oxt` (Linux), `hdf5-import-windows-x64.oxt`
+Derleme çıktıları `ams-adf-import-linux.oxt` (Linux), `ams-adf-import-windows-x64.oxt`
 (Windows) ve `calc-calendar.oxt` dosyalarıdır.

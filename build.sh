@@ -3,7 +3,7 @@ set -eu
 
 root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 output_dir="$root/dist"
-hdf_output="$output_dir/hdf5-import-linux.oxt"
+hdf_output="$output_dir/ams-adf-import-linux.oxt"
 calendar_output="$output_dir/calc-calendar.oxt"
 hdf_temporary="$hdf_output.tmp"
 calendar_temporary="$calendar_output.tmp"
