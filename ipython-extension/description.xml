@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<description xmlns="http://openoffice.org/extensions/description/2006">
+  <identifier value="org.yigithsyn.calc.ipythonconsole"/>
+  <version value="0.8.2"/>
+  <display-name><name lang="en">IPython Console</name><name lang="tr">IPython Konsolu</name></display-name>
+</description>

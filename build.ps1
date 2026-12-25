@@ -7,8 +7,9 @@ $root = $PSScriptRoot
 $outputDir = Join-Path $root 'dist'
 $output = Join-Path $outputDir 'ams-adf-import-windows-x64.oxt'
 $calendarOutput = Join-Path $outputDir 'calc-calendar.oxt'
+$ipythonOutput = Join-Path $outputDir 'calc-ipython-console.oxt'
 if (-not $IsWindows -and $env:OS -ne 'Windows_NT') { throw 'Windows uzerinde derleme gereklidir.' }
-foreach ($target in @($output, $calendarOutput)) {
+foreach ($target in @($output, $calendarOutput, $ipythonOutput)) {
     if ((Test-Path $target) -and -not $Force) { throw "Cikti zaten mevcut: $target. Yeniden olusturmak icin -Force kullanin." }
 }
 $null = New-Item -ItemType Directory -Path $outputDir -Force
@@ -40,10 +41,33 @@ try {
     $calendarFiles = 'META-INF', 'Addons.xcu', 'Jobs.xcu', 'description.xml', 'calc_calendar.py', 'calendar_core.py' | ForEach-Object { Join-Path $root "calendar-extension\$_" }
     $calendarZip = Join-Path $temp 'calc-calendar.zip'
     Compress-Archive -Path $calendarFiles -DestinationPath $calendarZip
+    $ipythonSource = Join-Path $root 'ipython-extension'
+    $ipythonFiles = @(
+        'META-INF\manifest.xml',
+        'description.xml',
+        'registry\org\openoffice\Office\UI\Factories.xcu',
+        'registry\org\openoffice\Office\UI\Sidebar.xcu',
+        'icons\ipython.svg',
+        'ipython_console.py',
+        'console_runtime.py',
+        'console_history.py'
+    )
+    $ipythonStage = Join-Path $temp 'ipython-extension'
+    foreach ($relativePath in $ipythonFiles) {
+        $sourcePath = Join-Path $ipythonSource $relativePath
+        $stagedPath = Join-Path $ipythonStage $relativePath
+        $stagedDirectory = Split-Path -Parent $stagedPath
+        $null = New-Item -ItemType Directory -Path $stagedDirectory -Force
+        Copy-Item -LiteralPath $sourcePath -Destination $stagedPath
+    }
+    $ipythonZip = Join-Path $temp 'calc-ipython-console.zip'
+    Compress-Archive -Path (Join-Path $ipythonStage '*') -DestinationPath $ipythonZip
     Move-Item -LiteralPath $zip -Destination $output -Force:$Force
     Move-Item -LiteralPath $calendarZip -Destination $calendarOutput -Force:$Force
+    Move-Item -LiteralPath $ipythonZip -Destination $ipythonOutput -Force:$Force
     Write-Host "Olusturuldu: $output"
     Write-Host "Olusturuldu: $calendarOutput"
+    Write-Host "Olusturuldu: $ipythonOutput"
 }
 finally {
     $env:PATH = $originalPath

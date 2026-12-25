@@ -7,6 +7,7 @@ her eklentinin kendi belgesindedir.
 
 - [AMS .adf Import](./docs/hdf5-import.md) — HDF5 biçimindeki ADF ve HDF5 veri kümelerini yeni bir Calc çalışma kitabına aktarır.
 - [Calc Takvim](./docs/calc-calendar.md) — Yılın aylarını ayrı Calc sayfalarında hücre takvimi olarak gösterir.
+- [Calc IPython Konsolu](./docs/ipython-console.md) — Calc kenar çubuğuna, aşamalı olarak yerleşik Python ve IPython konsolu için panel ekler.
 
 Önceden kurulmuş Python Calc İşlevleri eklentisi, LibreOffice'te **Araçlar →
 Eklentiler** üzerinden ayrıca kaldırılmalıdır.
@@ -17,4 +18,4 @@ Eklentiler** üzerinden ayrıca kaldırılmalıdır.
 - Windows 64-bit: `.\build.ps1 -Python "C:\Program Files\LibreOffice\program\python.exe" -Force` komutu eklentileri oluşturur; ayrıntılar [derleme talimatlarında](./docs/hdf5-import.md#derleme).
 
 Derleme çıktıları `ams-adf-import-linux.oxt` (Linux), `ams-adf-import-windows-x64.oxt`
-(Windows) ve `calc-calendar.oxt` dosyalarıdır.
+(Windows), `calc-calendar.oxt` ve `calc-ipython-console.oxt` dosyalarıdır.
