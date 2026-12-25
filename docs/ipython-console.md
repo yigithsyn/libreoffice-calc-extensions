@@ -16,6 +16,7 @@ derleyicisi gerektirmez.
 - 0.8.0: NumPy ve grafik desteği.
 - 0.8.1: Konsolda kısa yardım ve kullanıcı belgesi.
 - 0.8.2: Çalışma kitabına yeni sayfa oluşturma.
+- 0.8.3: Deneysel, oturumluk bağlı hücre hesapları.
 - 1.0.0: Kararlı OXT dağıtımı.
 
 ## Kurulum ve ilk kullanım
@@ -133,6 +134,49 @@ doğrulanır. Değerler metin veya sonlu gerçek sayı olmalıdır; boole değer
 boş değer olarak `None` ve tam gösterilemeyen büyük tamsayılar reddedilir.
 Sayfa veya hücre korumalıysa ya da kitap salt okunursa yazma hatası gösterilir.
 Değişiklikleri saklamak için kitabı kaydedin.
+
+### Deneysel bağlı hücre hesapları
+
+Varsayılan davranış tek seferlik hesaplamadır. Oturum için deneysel modu
+etkinleştirince, üst düzey tek hedefli hücre atamalarındaki doğrudan hücre
+başvuruları izlenir:
+
+```python
+live_cells(True)
+A1 = math.sqrt(A3)
+B1 = A1 * 2
+C1 = sheet("Veriler")["A3"] + A1
+```
+
+Her satırı ayrı çalıştırın. A3 veya belirtilen diğer sayfadaki A3 değişince
+bağlı hücreler yeniden hesaplanır. Doğrudan `A3` başvurusu, atama yapıldığı
+sırada aktif olan sayfayı kullanmaya devam eder; sonradan aktif sayfayı
+değiştirmek bağı değiştirmez. Hücre dışı Python değişkenlerinin yeniden
+hesaplama anındaki değerleri kullanılır, ancak bu değişkenlerin değişmesi
+tek başına hesaplamayı tetiklemez.
+
+`live_cells(False)` bütün bağları kaldırır ve normal tek seferlik davranışa
+döner. Bağlar yalnızca konsol oturumunda tutulur; oturum sona erdiğinde geri
+yüklenmez. Kitap kaydedilirse hücrelerde yalnızca son değerler kalır; bunlar
+Calc formülü değildir. Hedef hücrenin Calc'ta farklı bir değerle veya formülle
+değiştirilmesi ya da konsolda yeni bir atama yapılması önceki bağını kaldırır.
+
+Bu ilk deney yalnızca üst düzey `A1 = ifade` atamasını, doğrudan hücre
+adlarını ve `sheet("Sayfa")["A1"]` biçimindeki sabit sayfa adı ve adresleri
+izler. Aralıklar, dinamik adresler, sayfa nesnesi takma adları, lambda ve
+comprehension içeren ifadeler desteklenmez; fonksiyonların içinde gizlenen
+hücre okumaları bağımlılık olarak izlenmez. `%time` gibi magic komutlarının
+içindeki atamalar, `+=`, çoklu hedef ve kontrol bloklarındaki atamalar canlı
+bağ oluşturmaz. Yerleşik `sheet` adını değiştirmeyin. Kaynak hücreler Calc
+formülü içeremez; aksi durumda hata gösterilir. Hesaplama hatasında eski değer
+korunur, konsolda uyarı gösterilir ve aşağı akış hesapları güncellenmez.
+Doğrudan bağlı hücreler arasındaki döngüler reddedilir. Sayfa veya satır/sütun
+ekleme, silme ve yeniden adlandırma gibi yapısal değişikliklerden önce modu
+kapatın ve sonrasında bağları yeniden oluşturun.
+
+Python ifadeleri her güncellemede tekrar çalışır ve yan etkileri tekrarlayabilir;
+dosya yazan, hücre değiştiren veya uzun süren fonksiyonları kullanmayın.
+Gerçek Calc formülleri gerektiğinde `set_formula` kullanın.
 
 Örneğin tek boyutlu NumPy dizisini bir sütuna yazarken iki boyutlu hâle
 getirin; `N` pozitif bir tamsayı olmalıdır:

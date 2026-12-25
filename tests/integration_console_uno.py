@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+import time
 
 import uno
 
@@ -24,6 +25,16 @@ desktop = context.ServiceManager.createInstanceWithContext(
 hidden = uno.createUnoStruct("com.sun.star.beans.PropertyValue")
 hidden.Name, hidden.Value = "Hidden", True
 document = desktop.loadComponentFromURL("private:factory/scalc", "_blank", 0, (hidden,))
+
+
+def wait_value(cell, expected):
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        if cell.getValue() == expected:
+            return
+        time.sleep(0.05)
+    raise AssertionError("Expected {}, got {}".format(expected, cell.getValue()))
+
 
 try:
     sheets = document.getSheets()
@@ -273,6 +284,74 @@ try:
             plot_window.windowClosing(None)
         assert not panel._plot_windows
         assert "TypeError" in session.execute("show_plot(42)")
+        active = document.getCurrentController().getActiveSheet()
+        source = active.getCellRangeByName("A3")
+        target = active.getCellRangeByName("D1")
+        downstream = active.getCellRangeByName("Q1")
+        source.setValue(9)
+        assert "açık" in session.execute("live_cells(True)")
+        assert session.execute("D1 = math.sqrt(A3)") == ""
+        assert target.getValue() == 3
+        assert session.execute("factor = 2") == ""
+        assert session.execute("Q1 = sheet('Sonuçlar')['A1'] + D1 * factor") == ""
+        assert downstream.getValue() == 48
+        document.getCurrentController().setActiveSheet(sheets.getByName("Sonuçlar"))
+        source.setValue(25)
+        wait_value(target, 5)
+        wait_value(downstream, 52)
+        document.getCurrentController().setActiveSheet(active)
+        assert session.execute("factor = 3") == ""
+        other_source = sheets.getByName("Sonuçlar").getCellRangeByName("A1")
+        other_source.setValue(50)
+        wait_value(downstream, 65)
+        active.getCellRangeByName("R1").setFormula("=A3*2")
+        assert "formül içeren kaynak" in session.execute("S1 = R1 + 1")
+        source.setValue(-1)
+        deadline = time.monotonic() + 5
+        while "eski değer korunuyor" not in panel._output.getText() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert "eski değer korunuyor" in panel._output.getText()
+        assert target.getValue() == 5
+        source.setValue(25)
+        source.setFormula("=25")
+        deadline = time.monotonic() + 5
+        while "formül içeren kaynak" not in panel._output.getText() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert "formül içeren kaynak" in panel._output.getText()
+        source.setValue(36)
+        wait_value(target, 6)
+        wait_value(downstream, 68)
+        source.setValue(25)
+        wait_value(target, 5)
+        wait_value(downstream, 65)
+        assert session.execute("write_range('A3:A3', [[64]])") == ""
+        wait_value(target, 8)
+        wait_value(downstream, 74)
+        source.setValue(25)
+        wait_value(target, 5)
+        wait_value(downstream, 65)
+        assert "sabit metin" in session.execute("T1 = sheet('Sonuçlar')[str('A1')]")
+        assert "sheet('Sayfa')" in session.execute("T1 = created['A1']")
+        assert "Döngüsel" in session.execute("D1 = Q1 + 1")
+        assert target.getValue() == 5
+        target.setValue(8)
+        wait_value(downstream, 74)
+        source.setValue(36)
+        time.sleep(0.5)
+        assert target.getValue() == 8
+        assert "kapalı" in session.execute("live_cells(False)")
+        other_source.setValue(60)
+        time.sleep(0.5)
+        assert downstream.getValue() == 74
+        assert "açık" in session.execute("live_cells(True)")
+        assert session.execute("D1 = math.sqrt(A3)") == ""
+        assert session.execute("D1 = 7") == ""
+        source.setValue(49)
+        time.sleep(0.5)
+        assert target.getValue() == 7
+        panel._resize_listener.disposing(None)
+        assert not session.live.enabled
+        assert not session.live.listeners
         print("UNO integration OK: cell writes, ranges, formulas, read-only and history")
 finally:
     document.close(True)

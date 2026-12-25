@@ -50,7 +50,8 @@ try {
         'icons\ipython.svg',
         'ipython_console.py',
         'console_runtime.py',
-        'console_history.py'
+        'console_history.py',
+        'live_cells.py'
     )
     $ipythonStage = Join-Path $temp 'ipython-extension'
     foreach ($relativePath in $ipythonFiles) {

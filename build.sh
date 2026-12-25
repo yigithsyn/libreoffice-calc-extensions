@@ -48,6 +48,7 @@ ipython_files = (
     "ipython_console.py",
     "console_runtime.py",
     "console_history.py",
+    "live_cells.py",
 )
 with ZipFile(sys.argv[4], "w", ZIP_DEFLATED) as archive:
     for name in ipython_files:

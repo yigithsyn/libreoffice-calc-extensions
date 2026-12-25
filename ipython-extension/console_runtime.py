@@ -21,6 +21,7 @@ Aktif sayfa: A1, A1 = 5, read_range("A1:B2")
 Yazma: write_range("A1:B2", [[1, 2], [3, 4]])
 Formül: set_formula("C1", "=A1+B1")
 Sayfalar: sheet_names(), sheet("Veriler")["A1"], create_sheet("Yeni")
+Deneysel bağlı hesap: live_cells(True); kapatmak için live_cells(False).
 Grafik: show_plot(fig); kaydetme: fig.savefig("grafik.png", backend="agg")
 Başlangıç modülleri: math, numpy, scipy (kuruluysa).
 Geçmiş hem yerel dosyada hem çalışma kitabında düz metin olarak tutulur;
@@ -345,7 +346,7 @@ class DeferredCellReferenceVisitor(CellReferenceVisitor):
 class ConsoleSession:
     def __init__(
         self, cell_value_reader=None, sheet_provider=None, document_provider=None,
-        plot_presenter=None,
+        plot_presenter=None, cell_watcher=None, live_reporter=None,
     ):
         self.namespace = {"__name__": "__main__"}
         self.cell_value_reader = cell_value_reader
@@ -367,6 +368,16 @@ class ConsoleSession:
                 "create_sheet": workbook.create_sheet,
             })
         self.shell = None
+        self.live = None
+        if (document_provider is not None and sheet_provider is not None
+                and cell_watcher is not None and live_reporter is not None):
+            from live_cells import LiveCells
+            self.live = LiveCells(
+                document_provider, sheet_provider, self.namespace,
+                cell_watcher, live_reporter,
+            )
+            self.namespace["live_cells"] = self.live.set_enabled
+            self.namespace["__calc_live_assign__"] = self.live.assign
         self._capture_output = None
         self._ipython_error = None
         self.startup_errors = []
@@ -394,6 +405,8 @@ class ConsoleSession:
             user_module = types.ModuleType("__main__")
             user_module.__dict__.update(self.namespace)
             self.namespace = user_module.__dict__
+            if self.live is not None:
+                self.live.namespace = self.namespace
             self.shell = EmbeddedInteractiveShell(
                 config=config,
                 user_module=user_module,
@@ -406,6 +419,11 @@ class ConsoleSession:
             except RuntimeError as error:
                 self.startup_errors.append(str(error))
             if self.cells is not None:
+                if self.live is not None:
+                    from live_cells import LiveAssignmentTransformer
+                    self.shell.ast_transformers.append(
+                        LiveAssignmentTransformer(lambda: self.live.enabled)
+                    )
                 self.shell.ast_transformers.append(CellTransformer())
             self._capture_output = capture_module.capture_output
             self.kernel_info = "IPython {} | Python {}".format(

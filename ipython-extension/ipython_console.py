@@ -15,6 +15,7 @@ from com.sun.star.awt import (
 from com.sun.star.container import NoSuchElementException
 from com.sun.star.lang import IllegalArgumentException
 from com.sun.star.ui import XSidebarPanel, XToolPanel, XUIElement, XUIElementFactory
+from com.sun.star.util import XModifyListener
 
 extension_dir = os.path.dirname(__file__)
 if extension_dir not in sys.path:
@@ -43,6 +44,7 @@ class SidebarPanel(unohelper.Base, XUIElement, XToolPanel, XSidebarPanel):
         self._session = ConsoleSession(
             sheet_provider=self._active_sheet, document_provider=self._document,
             plot_presenter=self._show_plot,
+            cell_watcher=self._watch_cell, live_reporter=self._show_message,
         )
         self._global_history = GlobalHistory()
         self._history = HistoryNavigator()
@@ -271,6 +273,17 @@ class SidebarPanel(unohelper.Base, XUIElement, XToolPanel, XSidebarPanel):
     def _active_sheet(self):
         return self._frame.getController().getActiveSheet()
 
+    @staticmethod
+    def _watch_cell(sheet, address, callback):
+        cell = sheet.getCellRangeByName(address)
+        listener = CellModifyListener(callback)
+        cell.addModifyListener(listener)
+
+        def unsubscribe():
+            cell.removeModifyListener(listener)
+
+        return unsubscribe
+
     def _show_plot(self, figure):
         try:
             from matplotlib.figure import Figure
@@ -303,6 +316,17 @@ class ConsoleActionListener(unohelper.Base, XActionListener):
 
     def actionPerformed(self, event):
         self._callback(event)
+
+    def disposing(self, event):
+        pass
+
+
+class CellModifyListener(unohelper.Base, XModifyListener):
+    def __init__(self, callback):
+        self._callback = callback
+
+    def modified(self, event):
+        self._callback()
 
     def disposing(self, event):
         pass
@@ -478,7 +502,8 @@ class PanelResizeListener(unohelper.Base, XWindowListener):
         pass
 
     def disposing(self, event):
-        pass
+        if self._panel._session.live is not None:
+            self._panel._session.live.close()
 
 
 class SidebarFactory(unohelper.Base, XUIElementFactory):
