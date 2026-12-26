@@ -1,2 +1,5 @@
 h5py>=3.8
 numpy>=1.23
+matplotlib>=3.6
+scipy>=1.9
+ipython>=8.0
